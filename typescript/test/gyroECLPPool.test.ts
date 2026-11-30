@@ -2,6 +2,41 @@
 import { describe, expect, test } from 'vitest';
 import { GyroECLP, GyroECLPMath } from '../src/gyro';
 
+function calculateCircularInvariant(
+    balances: bigint[],
+    numerator: bigint,
+    denominator: bigint,
+) {
+    const one = 10n ** 18n;
+    const oneXp = 10n ** 38n;
+    // The ratio is the tangent of half the angle of tauBeta from the y-axis.
+    const x = 2n * numerator * denominator;
+    const y = denominator ** 2n - numerator ** 2n;
+    const length = denominator ** 2n + numerator ** 2n;
+    const tauAlpha = { x: (3n * oneXp) / 5n, y: (4n * oneXp) / 5n };
+    const tauBeta = { x: (x * oneXp) / length, y: (y * oneXp) / length };
+
+    return GyroECLPMath.calculateInvariantWithError(
+        balances,
+        {
+            alpha: (3n * one) / 4n,
+            beta: (x * one) / y,
+            c: one,
+            s: 0n,
+            lambda: one,
+        },
+        {
+            tauAlpha,
+            tauBeta,
+            u: 0n,
+            v: tauAlpha.y,
+            w: 0n,
+            z: tauBeta.x,
+            dSq: oneXp,
+        },
+    );
+}
+
 describe('gyro ECLP pool', () => {
     // params from testData/testData/11155111-7748718-GyroECLP.json
     const pool = new GyroECLP({
@@ -80,25 +115,35 @@ describe('gyro ECLP pool', () => {
         );
     });
 
-    test('enforces the Solidity balance and invariant limits', () => {
-        const { eclpParams, derivedECLPParams } = pool.poolParams;
-        const balanceLimit = 10n ** 34n;
+    test('accepts total balances of 1e34 and rejects one wei more', () => {
+        const balance = 5n * 10n ** 33n;
+
+        calculateCircularInvariant([balance, balance], 1n, 2n);
+        expect(() =>
+            calculateCircularInvariant([balance, balance + 1n], 1n, 2n),
+        ).toThrow('Max assets exceeded');
+    });
+
+    test('accepts invariants above the old cap and rejects invariants above 3e37', () => {
+        const balance = 2n * 10n ** 33n;
+        const excessiveBalance = 21n * 10n ** 32n;
         const invariantLimit = 3n * 10n ** 37n;
-        const balance = balanceLimit / 2n;
+        const [invariant, error] = calculateCircularInvariant(
+            [balance, balance],
+            1000n,
+            2999n,
+        );
 
         expect(GyroECLPMath._MAX_INVARIANT).toBe(invariantLimit);
-        GyroECLPMath.calculateInvariantWithError(
-            [balance, balance],
-            eclpParams,
-            derivedECLPParams,
-        );
+        expect(invariant + error).toBeGreaterThan(3n * 10n ** 36n);
+        expect(invariant + error).toBeLessThanOrEqual(invariantLimit);
         expect(() =>
-            GyroECLPMath.calculateInvariantWithError(
-                [balance, balance + 1n],
-                eclpParams,
-                derivedECLPParams,
+            calculateCircularInvariant(
+                [excessiveBalance, excessiveBalance],
+                1000n,
+                2999n,
             ),
-        ).toThrow('Max assets exceeded');
+        ).toThrow('Max invariant exceeded');
     });
 
     describe('getMaxSingleTokenRemoveAmount', () => {
