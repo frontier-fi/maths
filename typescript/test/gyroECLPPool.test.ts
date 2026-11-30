@@ -1,6 +1,6 @@
 // pnpm test -- gyroECLPPool.test.ts
 import { describe, expect, test } from 'vitest';
-import { GyroECLP } from '../src/gyro';
+import { GyroECLP, GyroECLPMath } from '../src/gyro';
 
 describe('gyro ECLP pool', () => {
     // params from testData/testData/11155111-7748718-GyroECLP.json
@@ -20,6 +20,87 @@ describe('gyro ECLP pool', () => {
         z: -28859471639991253843240999485797747790n,
         dSq: 99999999999999999886624093342106115200n,
     });
+
+    describe('parameter validation', () => {
+        const { eclpParams, derivedECLPParams } = pool.poolParams;
+        const one = 10n ** 18n;
+        const oneXp = 10n ** 38n;
+
+        test.each([0n, one / 2n, one - 1n])('rejects lambda %s', (lambda) => {
+            expect(() =>
+                GyroECLPMath.validateParams({ ...eclpParams, lambda }),
+            ).toThrow('lambda must be >= 1000000000000000000');
+        });
+
+        test('accepts lambda equal to one', () => {
+            GyroECLPMath.validateParams({ ...eclpParams, lambda: one });
+        });
+
+        test('checks the tauBeta squared norm independently of tauAlpha', () => {
+            GyroECLPMath.validateDerivedParams(eclpParams, derivedECLPParams);
+            expect(() =>
+                GyroECLPMath.validateDerivedParams(eclpParams, {
+                    ...derivedECLPParams,
+                    tauBeta: {
+                        ...derivedECLPParams.tauBeta,
+                        y: derivedECLPParams.tauBeta.y + 10n ** 24n,
+                    },
+                }),
+            ).toThrow('DerivedTauBetaNotNormalized()');
+        });
+
+        const denominatorParams = {
+            ...derivedECLPParams,
+            u: 0n,
+            v: oneXp,
+            w: 0n,
+            z: 0n,
+            dSq: oneXp,
+        };
+
+        test.each([0n, oneXp])('rejects a nonpositive denominator for v=%s', (v) => {
+            expect(() =>
+                GyroECLPMath.validateDerivedParams(eclpParams, {
+                    ...denominatorParams,
+                    v,
+                }),
+            ).toThrow('Invariant denominator must be > 0');
+        });
+
+        test.each([{ z: 10n ** 35n }, { v: -(10n ** 58n) }])(
+            'rejects an out-of-range reciprocal for %o',
+            (derivedOverrides) => {
+                expect(() =>
+                    GyroECLPMath.validateDerivedParams(eclpParams, {
+                        ...denominatorParams,
+                        ...derivedOverrides,
+                    }),
+                ).toThrow('mulDenominator must be >= 1 and <=');
+            },
+        );
+    });
+
+    test('enforces the Solidity balance and invariant limits', () => {
+        const { eclpParams, derivedECLPParams } = pool.poolParams;
+        const balanceLimit = 10n ** 34n;
+        const invariantLimit = 3n * 10n ** 37n;
+        const balance = balanceLimit / 2n;
+
+        expect(GyroECLPMath._MAX_INVARIANT).toBe(invariantLimit);
+        GyroECLPMath.calculateInvariantWithError(
+            [balance, balance],
+            eclpParams,
+            derivedECLPParams,
+        );
+        expect(() =>
+            GyroECLPMath.calculateInvariantWithError(
+                [balance, balance + 1n],
+                eclpParams,
+                derivedECLPParams,
+            ),
+        ).toThrow('Max assets exceeded');
+    });
+
     describe('getMaxSingleTokenRemoveAmount', () => {
         test('exact in, BPT scaling factor is 1', () => {
             const maxRemoveAmount = pool.getMaxSingleTokenRemoveAmount({

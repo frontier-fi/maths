@@ -65,12 +65,8 @@ export class GyroECLPMath {
     ); // 1e23 (1e-15 in extra precision)
 
     // Anti-overflow limits: Dynamic values (checked before operations that use them)
-    static readonly _MAX_BALANCES = BigInt(
-        '100000000000000000000000000000000000',
-    ); // 1e34 (1e16 in normal precision)
-    static readonly _MAX_INVARIANT = BigInt(
-        '3000000000000000000000000000000000000',
-    ); // 3e37 (3e19 in normal precision)
+    static readonly _MAX_BALANCES = 10n ** 34n; // 1e16 in normal precision
+    static readonly _MAX_INVARIANT = 3n * 10n ** 37n; // 3e19 in normal precision
 
     // Invariant growth limit: non-proportional add cannot cause the invariant to increase by more than this ratio
     static readonly MIN_INVARIANT_RATIO = BigInt('600000000000000000'); // 60e16 (60%)
@@ -96,8 +92,8 @@ export class GyroECLPMath {
             'RotationVectorNotNormalized()',
         );
         _require(
-            0 <= params.lambda && params.lambda <= GyroECLPMath._MAX_STRETCH_FACTOR,
-            `lambda must be >= 0 and <= ${GyroECLPMath._MAX_STRETCH_FACTOR}`,
+            GyroECLPMath._ONE <= params.lambda && params.lambda <= GyroECLPMath._MAX_STRETCH_FACTOR,
+            `lambda must be >= ${GyroECLPMath._ONE} and <= ${GyroECLPMath._MAX_STRETCH_FACTOR}`,
         );
     }
 
@@ -105,7 +101,7 @@ export class GyroECLPMath {
         params: EclpParams,
         derived: DerivedEclpParams,
     ): void {
-        _require(derived.tauAlpha.y > 0, 'tuaAlpha.y must be > 0');
+        _require(derived.tauAlpha.y > 0, 'tauAlpha.y must be > 0');
         _require(derived.tauBeta.y > 0, 'tauBeta.y must be > 0');
         _require(
             derived.tauBeta.x > derived.tauAlpha.x,
@@ -119,6 +115,12 @@ export class GyroECLPMath {
                 norm2 <= GyroECLPMath._ONE_XP + GyroECLPMath._DERIVED_TAU_NORM_ACCURACY_XP,
             'RotationVectorNotNormalized()',
         );
+        const tauBetaNorm2 = GyroECLPMath.scalarProdXp(derived.tauBeta, derived.tauBeta);
+        _require(
+            GyroECLPMath._ONE_XP - GyroECLPMath._DERIVED_TAU_NORM_ACCURACY_XP <= tauBetaNorm2 &&
+                tauBetaNorm2 <= GyroECLPMath._ONE_XP + GyroECLPMath._DERIVED_TAU_NORM_ACCURACY_XP,
+            'DerivedTauBetaNotNormalized()',
+        );
         _require(derived.u <= GyroECLPMath._ONE_XP, `u must be <= ${GyroECLPMath._ONE_XP}`);
         _require(derived.v <= GyroECLPMath._ONE_XP, `v must be <= ${GyroECLPMath._ONE_XP}`);
         _require(derived.w <= GyroECLPMath._ONE_XP, `w must be <= ${GyroECLPMath._ONE_XP}`);
@@ -131,13 +133,14 @@ export class GyroECLPMath {
             'DerivedDsqWrong()',
         );
 
-        const mulDenominator = SignedFixedPoint.divXpU(
-            GyroECLPMath._ONE_XP,
-            GyroECLPMath.calcAChiAChiInXp(params, derived) - GyroECLPMath._ONE_XP,
-        );
+        const denominator =
+            GyroECLPMath.calcAChiAChiInXp(params, derived) - GyroECLPMath._ONE_XP;
+        _require(denominator > 0n, 'Invariant denominator must be > 0');
+
+        const mulDenominator = SignedFixedPoint.divXpU(GyroECLPMath._ONE_XP, denominator);
         _require(
-            mulDenominator <= GyroECLPMath._MAX_INV_INVARIANT_DENOMINATOR_XP,
-            `mulDenominator must be <= ${GyroECLPMath._MAX_INV_INVARIANT_DENOMINATOR_XP}`,
+            1n <= mulDenominator && mulDenominator <= GyroECLPMath._MAX_INV_INVARIANT_DENOMINATOR_XP,
+            `mulDenominator must be >= 1 and <= ${GyroECLPMath._MAX_INV_INVARIANT_DENOMINATOR_XP}`,
         );
     }
 
