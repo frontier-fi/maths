@@ -1,5 +1,11 @@
 # @frontier-fi/maths
 
+## 0.2.2
+
+### Patch Changes
+
+- c579f5e: Align Gyro E-CLP stretch and tau bounds and runtime limits with Balancer V3, and reject nonpositive invariant denominators or reciprocals during derived parameter validation.
+
 ## 0.2.1
 
 ### Patch Changes
