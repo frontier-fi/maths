@@ -22,7 +22,9 @@ pub const _DERIVED_DSQ_NORM_ACCURACY_XP: U256 = uint!(100000000000000000000000_U
 
 // Anti-overflow limits: Dynamic values
 pub const _MAX_BALANCES: I256 = I256::from_raw(uint!(10000000000000000000000000000000000_U256)); // 1e34
-pub const _MAX_INVARIANT: I256 = I256::from_raw(uint!(3000000000000000000000000000000000000_U256)); // 3e37
+pub const _MAX_INVARIANT: I256 = I256::from_raw(uint!(
+    30_000_000_000_000_000_000_000_000_000_000_000_000_U256
+)); // 3e37
 
 // Invariant ratio limits
 pub const MIN_INVARIANT_RATIO: U256 = uint!(600000000000000000_U256); // 60e16 (60%)
