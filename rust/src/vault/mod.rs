@@ -9,63 +9,55 @@ use crate::common::errors::PoolError;
 use crate::common::pool_base::PoolBase;
 use crate::common::types::*;
 use crate::hooks::types::HookState;
-use crate::hooks::{
-    AkronHook, DefaultHook, DirectionalFeeHook, ExitFeeHook, HookBase, StableSurgeHook,
-};
+use crate::hooks::{DefaultHook, HookBase};
 use crate::pools::buffer::erc4626_buffer_wrap_or_unwrap;
 use crate::vault::add_liquidity::add_liquidity;
 use crate::vault::remove_liquidity::remove_liquidity;
 use crate::vault::swap::swap;
 use alloy_primitives::U256;
+use std::collections::HashMap;
 
 /// Main vault interface for pool operations
-pub struct Vault;
+pub struct Vault {
+    default_hook: DefaultHook,
+    hooks: HashMap<String, Box<dyn HookBase>>,
+}
 
 impl Vault {
-    /// Create a new vault instance
+    /// Create a new vault instance with no custom hooks registered
     pub fn new() -> Self {
-        Vault
+        Self {
+            default_hook: DefaultHook::new(),
+            hooks: HashMap::new(),
+        }
+    }
+
+    /// Create a new vault instance with custom hooks registered by hook type name
+    pub fn with_hooks(hooks: impl IntoIterator<Item = (String, Box<dyn HookBase>)>) -> Self {
+        Self {
+            default_hook: DefaultHook::new(),
+            hooks: hooks.into_iter().collect(),
+        }
     }
 
     /// Get hook instance based on hook type
     fn get_hook(
         &self,
-        hook_type: &Option<String>,
-        hook_state: Option<&HookState>,
-    ) -> Box<dyn HookBase> {
+        hook_type: Option<&str>,
+        hook_state: Option<&dyn HookState>,
+    ) -> Result<&dyn HookBase, PoolError> {
         match hook_type {
-            Some(hook_type) => match hook_type.as_str() {
-                "Akron" => {
-                    if let Some(HookState::Akron(_)) = hook_state {
-                        Box::new(AkronHook::new())
-                    } else {
-                        Box::new(DefaultHook::new())
-                    }
+            Some(ht) if !ht.is_empty() => {
+                let hook = self
+                    .hooks
+                    .get(ht)
+                    .ok_or_else(|| PoolError::UnsupportedHookType(ht.to_string()))?;
+                if hook_state.is_none() {
+                    return Err(PoolError::NoStateForHook(ht.to_string()));
                 }
-                "DirectionalFee" => {
-                    if let Some(HookState::DirectionalFee(_)) = hook_state {
-                        Box::new(DirectionalFeeHook::new())
-                    } else {
-                        Box::new(DefaultHook::new())
-                    }
-                }
-                "StableSurge" => {
-                    if let Some(HookState::StableSurge(_)) = hook_state {
-                        Box::new(StableSurgeHook::new())
-                    } else {
-                        Box::new(DefaultHook::new())
-                    }
-                }
-                "ExitFee" => {
-                    if let Some(HookState::ExitFee(_)) = hook_state {
-                        Box::new(ExitFeeHook::new())
-                    } else {
-                        Box::new(DefaultHook::new())
-                    }
-                }
-                _ => Box::new(DefaultHook::new()),
-            },
-            None => Box::new(DefaultHook::new()),
+                Ok(hook.as_ref())
+            }
+            _ => Ok(&self.default_hook),
         }
     }
 
@@ -74,7 +66,7 @@ impl Vault {
         &self,
         swap_input: &SwapInput,
         pool_state_or_buffer: &PoolStateOrBuffer,
-        hook_state: Option<&HookState>,
+        hook_state: Option<&dyn HookState>,
     ) -> Result<U256, PoolError> {
         match pool_state_or_buffer {
             PoolStateOrBuffer::Pool(pool_state) => {
@@ -94,39 +86,14 @@ impl Vault {
                     PoolState::GyroECLP(gyro_eclp_state) => Box::new(
                         crate::pools::gyro::GyroECLPPool::new(gyro_eclp_state.immutable.clone()),
                     ),
-                    PoolState::QuantAmm(quant_amm_state) => Box::new(
-                        crate::pools::quantamm::QuantAmmPool::from(quant_amm_state.clone()),
-                    ),
-                    PoolState::LiquidityBootstrapping(liquidity_bootstrapping_state) => Box::new(
-                        crate::pools::liquidity_bootstrapping::LiquidityBootstrappingPool::from(
-                            liquidity_bootstrapping_state.clone(),
-                        ),
-                    ),
-                    PoolState::FixedPriceLBP(fixed_price_lbp_state) => {
-                        Box::new(crate::pools::fixed_price_lbp::FixedPriceLBPPool::from(
-                            fixed_price_lbp_state.clone(),
-                        ))
-                    }
-                    PoolState::ReClamm(re_clamm_state) => Box::new(
-                        crate::pools::reclamm::ReClammPool::new(re_clamm_state.clone()),
-                    ),
-                    PoolState::ReClammV2(re_clamm_v2_state) => Box::new(
-                        crate::pools::reclammv2::ReClammV2Pool::new(re_clamm_v2_state.clone()),
-                    ),
                     _ => return Err(PoolError::UnsupportedPoolType(base_state.pool_type.clone())),
                 };
 
                 // Get hook instance
-                let hook: Box<dyn HookBase> = self.get_hook(&base_state.hook_type, hook_state);
+                let hook = self.get_hook(base_state.hook_type.as_deref(), hook_state)?;
 
                 // Execute swap
-                swap(
-                    swap_input,
-                    pool_state,
-                    pool.as_ref(),
-                    hook.as_ref(),
-                    hook_state,
-                )
+                swap(swap_input, pool_state, pool.as_ref(), hook, hook_state)
             }
             PoolStateOrBuffer::Buffer(buffer_state) => Ok(erc4626_buffer_wrap_or_unwrap(
                 swap_input,
@@ -140,7 +107,7 @@ impl Vault {
         &self,
         add_liquidity_input: &AddLiquidityInput,
         pool_state: &PoolState,
-        hook_state: Option<&HookState>,
+        hook_state: Option<&dyn HookState>,
     ) -> Result<AddLiquidityResult, PoolError> {
         let base_state = pool_state.base();
 
@@ -158,36 +125,17 @@ impl Vault {
             PoolState::GyroECLP(gyro_eclp_state) => Box::new(
                 crate::pools::gyro::GyroECLPPool::new(gyro_eclp_state.immutable.clone()),
             ),
-            PoolState::QuantAmm(quant_amm_state) => Box::new(
-                crate::pools::quantamm::QuantAmmPool::from(quant_amm_state.clone()),
-            ),
-            PoolState::LiquidityBootstrapping(liquidity_bootstrapping_state) => Box::new(
-                crate::pools::liquidity_bootstrapping::LiquidityBootstrappingPool::from(
-                    liquidity_bootstrapping_state.clone(),
-                ),
-            ),
-            PoolState::FixedPriceLBP(fixed_price_lbp_state) => {
-                Box::new(crate::pools::fixed_price_lbp::FixedPriceLBPPool::from(
-                    fixed_price_lbp_state.clone(),
-                ))
-            }
-            PoolState::ReClamm(re_clamm_state) => Box::new(
-                crate::pools::reclamm::ReClammPool::new(re_clamm_state.clone()),
-            ),
-            PoolState::ReClammV2(re_clamm_v2_state) => Box::new(
-                crate::pools::reclammv2::ReClammV2Pool::new(re_clamm_v2_state.clone()),
-            ),
             _ => return Err(PoolError::UnsupportedPoolType(base_state.pool_type.clone())),
         };
 
         // Create hook instance
-        let hook: Box<dyn HookBase> = self.get_hook(&base_state.hook_type, hook_state);
+        let hook = self.get_hook(base_state.hook_type.as_deref(), hook_state)?;
 
         add_liquidity(
             add_liquidity_input,
             pool_state,
             pool.as_ref(),
-            hook.as_ref(),
+            hook,
             hook_state,
         )
     }
@@ -197,7 +145,7 @@ impl Vault {
         &self,
         remove_liquidity_input: &RemoveLiquidityInput,
         pool_state: &PoolState,
-        hook_state: Option<&HookState>,
+        hook_state: Option<&dyn HookState>,
     ) -> Result<RemoveLiquidityResult, PoolError> {
         let base_state = pool_state.base();
 
@@ -215,36 +163,17 @@ impl Vault {
             PoolState::GyroECLP(gyro_eclp_state) => Box::new(
                 crate::pools::gyro::GyroECLPPool::new(gyro_eclp_state.immutable.clone()),
             ),
-            PoolState::QuantAmm(quant_amm_state) => Box::new(
-                crate::pools::quantamm::QuantAmmPool::from(quant_amm_state.clone()),
-            ),
-            PoolState::LiquidityBootstrapping(liquidity_bootstrapping_state) => Box::new(
-                crate::pools::liquidity_bootstrapping::LiquidityBootstrappingPool::from(
-                    liquidity_bootstrapping_state.clone(),
-                ),
-            ),
-            PoolState::FixedPriceLBP(fixed_price_lbp_state) => {
-                Box::new(crate::pools::fixed_price_lbp::FixedPriceLBPPool::from(
-                    fixed_price_lbp_state.clone(),
-                ))
-            }
-            PoolState::ReClamm(re_clamm_state) => Box::new(
-                crate::pools::reclamm::ReClammPool::new(re_clamm_state.clone()),
-            ),
-            PoolState::ReClammV2(re_clamm_v2_state) => Box::new(
-                crate::pools::reclammv2::ReClammV2Pool::new(re_clamm_v2_state.clone()),
-            ),
             _ => return Err(PoolError::UnsupportedPoolType(base_state.pool_type.clone())),
         };
 
         // Create hook instance
-        let hook: Box<dyn HookBase> = self.get_hook(&base_state.hook_type, hook_state);
+        let hook = self.get_hook(base_state.hook_type.as_deref(), hook_state)?;
 
         remove_liquidity(
             remove_liquidity_input,
             pool_state,
             pool.as_ref(),
-            hook.as_ref(),
+            hook,
             hook_state,
         )
     }
@@ -253,5 +182,77 @@ impl Vault {
 impl Default for Vault {
     fn default() -> Self {
         Vault::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pools::weighted::WeightedState;
+
+    fn sample_hooked_weighted_pool() -> PoolState {
+        let one = U256::from(1_000_000_000_000_000_000u64);
+        let half = U256::from(500_000_000_000_000_000u64);
+        let base = BasePoolState {
+            pool_address: "0x03722034317d8fb16845213bd3ce15439f9ce136".to_string(),
+            pool_type: "WEIGHTED".to_string(),
+            tokens: vec![
+                "0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9".to_string(),
+                "0xb19382073c7A0aDdbb56Ac6AF1808Fa49e377B75".to_string(),
+            ],
+            scaling_factors: vec![one, one],
+            token_rates: vec![one, one],
+            balances_live_scaled_18: vec![one * U256::from(2), one * U256::from(2)],
+            swap_fee: U256::from(10_000_000_000_000_000u64),
+            aggregate_swap_fee: U256::ZERO,
+            total_supply: one,
+            supports_unbalanced_liquidity: true,
+            hook_type: Some("ExitFee".to_string()),
+        };
+        PoolState::Weighted(WeightedState::new(base, vec![half, half]))
+    }
+
+    #[test]
+    fn rejects_unsupported_hook_type() {
+        let vault = Vault::new();
+        let pool_state = sample_hooked_weighted_pool();
+        let base = pool_state.base();
+        let expected = PoolError::UnsupportedHookType("ExitFee".to_string());
+
+        let swap_res = vault.swap(
+            &SwapInput {
+                amount_raw: U256::from(1_000_000u64),
+                swap_kind: SwapKind::GivenIn,
+                token_in: base.tokens[0].clone(),
+                token_out: base.tokens[1].clone(),
+            },
+            &PoolStateOrBuffer::Pool(Box::new(pool_state.clone())),
+            None,
+        );
+        assert_eq!(swap_res.unwrap_err(), expected);
+
+        let add_res = vault.add_liquidity(
+            &AddLiquidityInput {
+                pool: base.pool_address.clone(),
+                max_amounts_in_raw: vec![U256::from(1_000_000u64), U256::from(1_000_000u64)],
+                min_bpt_amount_out_raw: U256::ZERO,
+                kind: AddLiquidityKind::Unbalanced,
+            },
+            &pool_state,
+            None,
+        );
+        assert_eq!(add_res.unwrap_err(), expected);
+
+        let remove_res = vault.remove_liquidity(
+            &RemoveLiquidityInput {
+                pool: base.pool_address.clone(),
+                min_amounts_out_raw: vec![U256::ONE, U256::ONE],
+                max_bpt_amount_in_raw: U256::from(1_000_000u64),
+                kind: RemoveLiquidityKind::Proportional,
+            },
+            &pool_state,
+            None,
+        );
+        assert_eq!(remove_res.unwrap_err(), expected);
     }
 }

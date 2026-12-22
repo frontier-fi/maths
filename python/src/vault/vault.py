@@ -10,20 +10,10 @@ from src.common.types import (
     SwapInput,
 )
 from src.hooks.default_hook import DefaultHook
-from src.hooks.exit_fee.exit_fee_hook import ExitFeeHook
-from src.hooks.stable_surge.stable_surge_hook import StableSurgeHook
 from src.hooks.types import HookBase, HookState
 from src.pools.buffer.buffer_data import BufferState
 from src.pools.buffer.erc4626_buffer_wrap_or_unwrap import erc4626_buffer_wrap_or_unwrap
-from src.pools.fixed_price_lbp.fixed_price_lbp import FixedPriceLBP
-from src.pools.gyro.gyro_2clp import Gyro2CLP
 from src.pools.gyro.gyro_eclp import GyroECLP
-from src.pools.liquidity_bootstrapping.liquidity_bootstrapping import (
-    LiquidityBootstrapping,
-)
-from src.pools.quantamm.quantamm import QuantAmm
-from src.pools.reclamm.reclamm import ReClamm
-from src.pools.reclamm_v2.reclamm_v2 import ReClammV2
 from src.pools.stable.stable import Stable
 from src.pools.weighted.weighted import Weighted
 from src.vault.add_liquidity import add_liquidity
@@ -40,19 +30,9 @@ class Vault:
         default_pool_classes: Dict[str, Type[PoolBase]] = {
             "WEIGHTED": Weighted,
             "STABLE": Stable,
-            "GYRO": Gyro2CLP,
             "GYROE": GyroECLP,
-            "RECLAMM": ReClamm,
-            "QUANT_AMM_WEIGHTED": QuantAmm,
-            "LIQUIDITY_BOOTSTRAPPING": LiquidityBootstrapping,
-            "FIXED_PRICE_LBP": FixedPriceLBP,
-            "RECLAMM_V2": ReClammV2,
         }
-        default_hook_classes: Dict[str, Type[HookBase]] = {
-            "ExitFee": ExitFeeHook,
-            "StableSurge": StableSurgeHook,
-            # Add other default hooks here
-        }
+        default_hook_classes: Dict[str, Type[HookBase]] = {}
         self.pool_classes = {**default_pool_classes, **(custom_pool_classes or {})}
         self.hook_classes = {**default_hook_classes, **(custom_hook_classes or {})}
 

@@ -49,11 +49,7 @@ fn test_remove_liquidity() {
 
         // Perform remove liquidity operation
         let result = vault
-            .remove_liquidity(
-                &remove_liquidity_input,
-                pool_state,
-                None, // No hook state for now
-            )
+            .remove_liquidity(&remove_liquidity_input, pool_state, None)
             .expect("Remove liquidity failed");
 
         // Verify the results match expected values

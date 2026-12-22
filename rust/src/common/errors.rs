@@ -93,12 +93,6 @@ pub enum PoolError {
 
     TokenAmountOutIsGreaterThanBalance,
 
-    /// Quoting at a timestamp before the pool's last update (e.g. backfill / reorg)
-    TimestampBeforeLastUpdate,
-
-    /// reCLAMM computed a negative amount out (invariant inconsistency)
-    ReClammNegativeAmountOut,
-
     /// ERC4626 buffer wrap amount below the minimum safe threshold
     BufferWrapAmountTooSmall,
 
@@ -169,12 +163,6 @@ impl fmt::Display for PoolError {
             }
             PoolError::TokenAmountOutIsGreaterThanBalance => {
                 write!(f, "Token amount out is greater than balance")
-            }
-            PoolError::TimestampBeforeLastUpdate => {
-                write!(f, "Timestamp is before the pool's last update")
-            }
-            PoolError::ReClammNegativeAmountOut => {
-                write!(f, "reClammMath: NegativeAmountOut")
             }
             PoolError::BufferWrapAmountTooSmall => write!(f, "wrapAmountTooSmall"),
             PoolError::Erc4626ExceededMaxDeposit { requested, max } => {

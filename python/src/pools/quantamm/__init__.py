@@ -1,3 +1,0 @@
-"""
-QuantAMM pool implementation.
-"""

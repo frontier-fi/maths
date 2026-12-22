@@ -9,11 +9,6 @@ import {
 import { Weighted } from '../weighted';
 import { Stable } from '../stable';
 import { GyroECLP } from '../gyro';
-import { ReClamm } from '../reClamm';
-import { ReClammV2 } from '../reClammV2';
-import { QuantAmm } from '../quantAmm';
-import { LiquidityBootstrapping } from '../liquidityBootstrapping';
-import { FixedPriceLBP } from '../fixedPriceLBP';
 
 import {
     BufferState,
@@ -42,10 +37,6 @@ import {
 } from './types';
 import { HookBase, HookClassConstructor, HookState } from '../hooks/types';
 import { defaultHook } from '../hooks/constants';
-import { ExitFeeHook } from '../hooks/exitFeeHook';
-import { DirectionalFeeHook } from '../hooks/directionalFeeHook';
-import { StableSurgeHook } from '../hooks/stableSurgeHook';
-import { AkronHook } from '../hooks/akron/akronHook';
 
 // minTradeAmount of the frontier Vault (20261016-vault)
 export const DEFAULT_MINIMUM_TRADE_AMOUNT = 1_000_000n;
@@ -80,19 +71,10 @@ export class Vault {
             WEIGHTED: Weighted,
             STABLE: Stable,
             GYROE: GyroECLP,
-            RECLAMM: ReClamm,
-            RECLAMM_V2: ReClammV2,
-            LIQUIDITY_BOOTSTRAPPING: LiquidityBootstrapping,
-            QUANT_AMM_WEIGHTED: QuantAmm,
-            FIXED_PRICE_LBP: FixedPriceLBP,
             // custom add liquidity types take precedence over base types
             ...customPoolClasses,
         };
         this.hookClasses = {
-            ExitFee: ExitFeeHook,
-            DirectionalFee: DirectionalFeeHook,
-            StableSurge: StableSurgeHook,
-            Akron: AkronHook,
             // custom hooks take precedence over base types
             ...hookClasses,
         };

@@ -1,42 +1,22 @@
 //! Hook types and state definitions
 
-use super::akron::AkronHookState;
-use super::directional_fee::DirectionalFeeHookState;
-use super::exit_fee::ExitFeeHookState;
-use super::stable_surge::StableSurgeHookState;
-use crate::common::types::{HookStateBase, SwapKind};
+use crate::common::types::SwapKind;
 use alloy_primitives::U256;
-use serde::{Deserialize, Serialize};
+use std::any::Any;
 
-/// Hook state - can be any specific hook type
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum HookState {
-    /// Akron hook state
-    Akron(AkronHookState),
-    /// Directional fee hook state
-    DirectionalFee(DirectionalFeeHookState),
-    /// Exit fee hook state
-    ExitFee(ExitFeeHookState),
-    /// Stable surge hook state
-    StableSurge(StableSurgeHookState),
+/// Trait for custom hook state objects passed to `Vault` and `HookBase` callbacks.
+///
+/// Implement this trait on your hook's state struct and downcast inside hook
+/// callbacks via [`downcast_ref`](dyn HookState::downcast_ref).
+pub trait HookState: Any + Send + Sync {
+    /// Get the hook type name
+    fn hook_type(&self) -> &str;
 }
 
-impl HookState {
-    /// Get the hook type
-    pub fn hook_type(&self) -> &str {
-        match self {
-            HookState::Akron(state) => state.hook_type(),
-            HookState::DirectionalFee(state) => state.hook_type(),
-            HookState::ExitFee(state) => state.hook_type(),
-            HookState::StableSurge(state) => state.hook_type(),
-        }
-    }
-}
-
-impl HookStateBase for HookState {
-    fn hook_type(&self) -> &str {
-        self.hook_type()
+impl dyn HookState + '_ {
+    /// Attempt to downcast this hook state to a concrete type `T`.
+    pub fn downcast_ref<T: 'static>(&self) -> Option<&T> {
+        (self as &dyn Any).downcast_ref::<T>()
     }
 }
 

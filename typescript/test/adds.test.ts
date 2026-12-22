@@ -25,7 +25,6 @@ describe('addLiqudity tests', () => {
                     kind,
                 },
                 pool,
-                pool.hook,
             );
             /**
              * Relax test assertion to accept off-by-1 error because testData might

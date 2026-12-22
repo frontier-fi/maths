@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- Add `Vault::with_hooks(...)` for registering custom `HookBase` implementations by hook type name (`Vault::new()` remains empty with no hooks registered).
+- Re-export `HookConfig` and `HookStateBase` at the crate root.
+
+### Changed (BREAKING)
+- Convert `HookState` into an extensible trait (`pub trait HookState: Any + Send + Sync`) with `dyn HookState::downcast_ref<T>()` so custom hooks can carry typed state; `Vault` and lower-level vault functions now take `Option<&dyn HookState>` and `HookBase` callbacks take `&dyn HookState`.
+- Require `HookBase: Send + Sync` (keeping `Vault: Send + Sync`) and provide fail-closed (`success: false`) default implementations for all 7 hook callbacks, matching TypeScript, Python, and Solidity `BaseHooks`.
+- Enforce full hook lookup rules on `Vault`: `None`/empty uses `DefaultHook`, unknown hook names return `PoolError::UnsupportedHookType`, and registered hook names called without state return `PoolError::NoStateForHook`.
+
+### Removed
+- Strip non-Frontier pool types (`Gyro2CLP`, `ReClamm`, `ReClammV2`, `QuantAMM`, `LiquidityBootstrapping`, `FixedPriceLBP`), `oz_math`, their error variants, and built-in Balancer hooks (`Akron`, `DirectionalFee`, `ExitFee`, `StableSurge`), keeping only Frontier-deployed pools (`Weighted`, `Stable`, `GyroECLP`, and `Buffer`) and generic custom-hook plumbing.
+
+### Fixed
+- Return `Err(PoolError::NoStateForHook)` instead of panicking on `hook_state.unwrap()` when lower-level `vault::swap::swap`, `vault::add_liquidity::add_liquidity`, or `vault::remove_liquidity::remove_liquidity` is called with an active hook and `None` state.
+
 ## [0.5.0] - 2026-08-11
 
 ### Fixed

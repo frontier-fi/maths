@@ -12,9 +12,6 @@ fn test_add_liquidity() {
     let vault = Vault::new();
 
     for add in test_data.adds {
-        // if add.test != "1-22524240-QuantAMM.json" {
-        //     continue;
-        // }
         println!("Testing add liquidity: {} (kind: {})", add.test, add.kind);
 
         // Get the pool data for this test
@@ -51,7 +48,7 @@ fn test_add_liquidity() {
         };
 
         // Perform add liquidity
-        match vault.add_liquidity(&add_input, pool_state, test_data.hook_state.as_ref()) {
+        match vault.add_liquidity(&add_input, pool_state, None) {
             Ok(calculated_amounts) => {
                 /*
                  * Relax test assertion to accept off-by-1 error because testData might

@@ -21,7 +21,7 @@ pub fn remove_liquidity(
     pool_state: &PoolState,
     pool_class: &dyn PoolBase,
     hook_class: &dyn HookBase,
-    hook_state: Option<&HookState>,
+    hook_state: Option<&dyn HookState>,
 ) -> Result<RemoveLiquidityResult, PoolError> {
     let base_state = pool_state.base();
 
@@ -48,12 +48,14 @@ pub fn remove_liquidity(
         // will mean something has gone wrong.
         // We do take into account and balance changes due
         // to hook using hookAdjustedBalancesScaled18.
+        let state = hook_state
+            .ok_or_else(|| PoolError::NoStateForHook(hook_class.hook_type().to_string()))?;
         let hook_return = hook_class.on_before_remove_liquidity(
             remove_liquidity_input.kind.clone(),
             &remove_liquidity_input.max_bpt_amount_in_raw,
             &remove_liquidity_input.min_amounts_out_raw,
             &updated_balances_live_scaled18,
-            hook_state.unwrap(),
+            state,
         );
         if !hook_return.success {
             return Err(PoolError::BeforeRemoveLiquidityHookFailed);
@@ -158,13 +160,15 @@ pub fn remove_liquidity(
 
     // Call after remove liquidity hook if needed
     if hook_class.config().should_call_after_remove_liquidity {
+        let state = hook_state
+            .ok_or_else(|| PoolError::NoStateForHook(hook_class.hook_type().to_string()))?;
         let hook_return = hook_class.on_after_remove_liquidity(
             remove_liquidity_input.kind.clone(),
             &bpt_amount_in,
             &amounts_out_scaled18,
             &amounts_out_raw,
             &updated_balances_live_scaled18,
-            hook_state.unwrap(),
+            state,
         );
 
         if !hook_return.success
