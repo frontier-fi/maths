@@ -1,5 +1,11 @@
 # @frontier-fi/maths
 
+## 0.3.0
+
+### Minor Changes
+
+- 0616534: Strip non-Frontier pool types (`Gyro2CLP`, `ReClamm`, `ReClammV2`, `QuantAMM`, `LiquidityBootstrapping`, `FixedPriceLBP`) and built-in Balancer hooks (`Akron`, `DirectionalFee`, `ExitFee`, `StableSurge`) so the package only contains Frontier-deployed pool components (`Weighted`, `Stable`, `GyroECLP`, and `Buffer`). Generic hook support (`HookBase`, `HookState`, `HookStateBase`, `hookType`, `customHookClasses`, and `Vault` hook plumbing) is retained for future custom hooks.
+
 ## 0.2.2
 
 ### Patch Changes
