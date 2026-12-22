@@ -23,7 +23,7 @@ pub fn swap(
     pool_state: &PoolState,
     pool_class: &dyn PoolBase,
     hook_class: &dyn HookBase,
-    hook_state: Option<&HookState>,
+    hook_state: Option<&dyn HookState>,
 ) -> Result<U256, PoolError> {
     if swap_input.amount_raw.is_zero() {
         return Ok(U256::ZERO);
@@ -63,7 +63,9 @@ pub fn swap(
 
     // Call before swap hook if needed
     if hook_class.config().should_call_before_swap {
-        let result = hook_class.on_before_swap(&swap_params, hook_state.unwrap());
+        let state = hook_state
+            .ok_or_else(|| PoolError::NoStateForHook(hook_class.hook_type().to_string()))?;
+        let result = hook_class.on_before_swap(&swap_params, state);
         if !result.success {
             return Err(PoolError::BeforeSwapHookFailed);
         }
@@ -77,8 +79,9 @@ pub fn swap(
     // Apply swap fees
     let mut swap_fee = base_state.swap_fee;
     if hook_class.config().should_call_compute_dynamic_swap_fee {
-        let result =
-            hook_class.on_compute_dynamic_swap_fee(&swap_params, &swap_fee, hook_state.unwrap());
+        let state = hook_state
+            .ok_or_else(|| PoolError::NoStateForHook(hook_class.hook_type().to_string()))?;
+        let result = hook_class.on_compute_dynamic_swap_fee(&swap_params, &swap_fee, state);
         if result.success {
             swap_fee = result.dynamic_swap_fee;
         }
@@ -166,7 +169,9 @@ pub fn swap(
             amount_calculated_raw,
         };
 
-        let result = hook_class.on_after_swap(&after_swap_params, hook_state.unwrap());
+        let state = hook_state
+            .ok_or_else(|| PoolError::NoStateForHook(hook_class.hook_type().to_string()))?;
+        let result = hook_class.on_after_swap(&after_swap_params, state);
         if !result.success {
             return Err(PoolError::AfterSwapHookFailed);
         }

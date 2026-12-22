@@ -15,25 +15,49 @@ use crate::vault::add_liquidity::add_liquidity;
 use crate::vault::remove_liquidity::remove_liquidity;
 use crate::vault::swap::swap;
 use alloy_primitives::U256;
+use std::collections::HashMap;
 
 /// Main vault interface for pool operations
-pub struct Vault;
+pub struct Vault {
+    default_hook: DefaultHook,
+    hooks: HashMap<String, Box<dyn HookBase>>,
+}
 
 impl Vault {
-    /// Create a new vault instance
+    /// Create a new vault instance with no custom hooks registered
     pub fn new() -> Self {
-        Vault
+        Self {
+            default_hook: DefaultHook::new(),
+            hooks: HashMap::new(),
+        }
+    }
+
+    /// Create a new vault instance with custom hooks registered by hook type name
+    pub fn with_hooks(hooks: impl IntoIterator<Item = (String, Box<dyn HookBase>)>) -> Self {
+        Self {
+            default_hook: DefaultHook::new(),
+            hooks: hooks.into_iter().collect(),
+        }
     }
 
     /// Get hook instance based on hook type
     fn get_hook(
         &self,
-        hook_type: &Option<String>,
-        _hook_state: Option<&HookState>,
-    ) -> Result<Box<dyn HookBase>, PoolError> {
+        hook_type: Option<&str>,
+        hook_state: Option<&dyn HookState>,
+    ) -> Result<&dyn HookBase, PoolError> {
         match hook_type {
-            Some(ht) if !ht.is_empty() => Err(PoolError::UnsupportedHookType(ht.clone())),
-            _ => Ok(Box::new(DefaultHook::new())),
+            Some(ht) if !ht.is_empty() => {
+                let hook = self
+                    .hooks
+                    .get(ht)
+                    .ok_or_else(|| PoolError::UnsupportedHookType(ht.to_string()))?;
+                if hook_state.is_none() {
+                    return Err(PoolError::NoStateForHook(ht.to_string()));
+                }
+                Ok(hook.as_ref())
+            }
+            _ => Ok(&self.default_hook),
         }
     }
 
@@ -42,7 +66,7 @@ impl Vault {
         &self,
         swap_input: &SwapInput,
         pool_state_or_buffer: &PoolStateOrBuffer,
-        hook_state: Option<&HookState>,
+        hook_state: Option<&dyn HookState>,
     ) -> Result<U256, PoolError> {
         match pool_state_or_buffer {
             PoolStateOrBuffer::Pool(pool_state) => {
@@ -66,16 +90,10 @@ impl Vault {
                 };
 
                 // Get hook instance
-                let hook: Box<dyn HookBase> = self.get_hook(&base_state.hook_type, hook_state)?;
+                let hook = self.get_hook(base_state.hook_type.as_deref(), hook_state)?;
 
                 // Execute swap
-                swap(
-                    swap_input,
-                    pool_state,
-                    pool.as_ref(),
-                    hook.as_ref(),
-                    hook_state,
-                )
+                swap(swap_input, pool_state, pool.as_ref(), hook, hook_state)
             }
             PoolStateOrBuffer::Buffer(buffer_state) => Ok(erc4626_buffer_wrap_or_unwrap(
                 swap_input,
@@ -89,7 +107,7 @@ impl Vault {
         &self,
         add_liquidity_input: &AddLiquidityInput,
         pool_state: &PoolState,
-        hook_state: Option<&HookState>,
+        hook_state: Option<&dyn HookState>,
     ) -> Result<AddLiquidityResult, PoolError> {
         let base_state = pool_state.base();
 
@@ -111,13 +129,13 @@ impl Vault {
         };
 
         // Create hook instance
-        let hook: Box<dyn HookBase> = self.get_hook(&base_state.hook_type, hook_state)?;
+        let hook = self.get_hook(base_state.hook_type.as_deref(), hook_state)?;
 
         add_liquidity(
             add_liquidity_input,
             pool_state,
             pool.as_ref(),
-            hook.as_ref(),
+            hook,
             hook_state,
         )
     }
@@ -127,7 +145,7 @@ impl Vault {
         &self,
         remove_liquidity_input: &RemoveLiquidityInput,
         pool_state: &PoolState,
-        hook_state: Option<&HookState>,
+        hook_state: Option<&dyn HookState>,
     ) -> Result<RemoveLiquidityResult, PoolError> {
         let base_state = pool_state.base();
 
@@ -149,13 +167,13 @@ impl Vault {
         };
 
         // Create hook instance
-        let hook: Box<dyn HookBase> = self.get_hook(&base_state.hook_type, hook_state)?;
+        let hook = self.get_hook(base_state.hook_type.as_deref(), hook_state)?;
 
         remove_liquidity(
             remove_liquidity_input,
             pool_state,
             pool.as_ref(),
-            hook.as_ref(),
+            hook,
             hook_state,
         )
     }

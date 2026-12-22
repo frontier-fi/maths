@@ -11,11 +11,13 @@ pub mod vault;
 // Re-export commonly used types for convenience
 pub use common::errors::PoolError;
 pub use common::pool_base::PoolBase;
-pub use common::types::{AddLiquidityKind, PoolState, RemoveLiquidityKind, SwapKind};
+pub use common::types::{
+    AddLiquidityKind, HookStateBase, PoolState, RemoveLiquidityKind, SwapKind,
+};
 
 // Re-export hook types and traits
 pub use hooks::types::HookState;
-pub use hooks::{DefaultHook, HookBase};
+pub use hooks::{DefaultHook, HookBase, HookConfig};
 
 // Re-export pool implementations
 pub use pools::weighted::{WeightedPool, WeightedState};

@@ -1,25 +1,22 @@
 //! Hook types and state definitions
 
-use crate::common::types::{HookStateBase, SwapKind};
+use crate::common::types::SwapKind;
 use alloy_primitives::U256;
-use serde::{Deserialize, Serialize};
+use std::any::Any;
 
-/// Generic hook state base struct
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct HookState {
-    pub hook_type: String,
+/// Trait for custom hook state objects passed to `Vault` and `HookBase` callbacks.
+///
+/// Implement this trait on your hook's state struct and downcast inside hook
+/// callbacks via [`downcast_ref`](dyn HookState::downcast_ref).
+pub trait HookState: Any + Send + Sync {
+    /// Get the hook type name
+    fn hook_type(&self) -> &str;
 }
 
-impl HookState {
-    /// Get the hook type
-    pub fn hook_type(&self) -> &str {
-        &self.hook_type
-    }
-}
-
-impl HookStateBase for HookState {
-    fn hook_type(&self) -> &str {
-        &self.hook_type
+impl dyn HookState + '_ {
+    /// Attempt to downcast this hook state to a concrete type `T`.
+    pub fn downcast_ref<T: 'static>(&self) -> Option<&T> {
+        (self as &dyn Any).downcast_ref::<T>()
     }
 }
 

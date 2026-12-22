@@ -17,7 +17,7 @@ pub fn add_liquidity(
     pool_state: &PoolState,
     pool_class: &dyn PoolBase,
     hook_class: &dyn HookBase,
-    hook_state: Option<&HookState>,
+    hook_state: Option<&dyn HookState>,
 ) -> Result<AddLiquidityResult, PoolError> {
     let base_state = pool_state.base();
 
@@ -40,12 +40,14 @@ pub fn add_liquidity(
         // will mean something has gone wrong.
         // We do take into account and balance changes due
         // to hook using hookAdjustedBalancesScaled18.
+        let state = hook_state
+            .ok_or_else(|| PoolError::NoStateForHook(hook_class.hook_type().to_string()))?;
         let hook_return = hook_class.on_before_add_liquidity(
             add_liquidity_input.kind.clone(),
             &add_liquidity_input.max_amounts_in_raw, // Python passes raw amounts here
             &add_liquidity_input.min_bpt_amount_out_raw,
             &updated_balances_live_scaled18,
-            hook_state.unwrap(),
+            state,
         );
         if !hook_return.success {
             return Err(PoolError::BeforeAddLiquidityHookFailed);
@@ -132,13 +134,15 @@ pub fn add_liquidity(
 
     // Call after add liquidity hook if needed
     if hook_class.config().should_call_after_add_liquidity {
+        let state = hook_state
+            .ok_or_else(|| PoolError::NoStateForHook(hook_class.hook_type().to_string()))?;
         let hook_return = hook_class.on_after_add_liquidity(
             add_liquidity_input.kind.clone(),
             &amounts_in_scaled18,
             &amounts_in_raw,
             &bpt_amount_out,
             &updated_balances_live_scaled18,
-            hook_state.unwrap(),
+            state,
         );
 
         if !hook_return.success

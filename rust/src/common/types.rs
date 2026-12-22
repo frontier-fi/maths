@@ -164,9 +164,7 @@ pub struct SwapParams {
 }
 
 /// Base hook state trait
-pub trait HookStateBase {
-    fn hook_type(&self) -> &str;
-}
+pub use crate::hooks::types::HookState as HookStateBase;
 
 /// Rounding direction for mathematical operations
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

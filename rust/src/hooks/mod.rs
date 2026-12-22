@@ -32,7 +32,7 @@ pub struct HookConfig {
 }
 
 /// Trait for pool hooks (matches Python HookBase interface exactly)
-pub trait HookBase {
+pub trait HookBase: Send + Sync {
     /// Get the hook type
     fn hook_type(&self) -> &str;
 
@@ -42,62 +42,101 @@ pub trait HookBase {
     /// Process before add liquidity (matches Python on_before_add_liquidity)
     fn on_before_add_liquidity(
         &self,
-        kind: AddLiquidityKind,
-        max_amounts_in_scaled_18: &[U256],
-        min_bpt_amount_out: &U256,
+        _kind: AddLiquidityKind,
+        _max_amounts_in_scaled_18: &[U256],
+        _min_bpt_amount_out: &U256,
         balances_scaled_18: &[U256],
-        hook_state: &HookState,
-    ) -> BeforeAddLiquidityResult;
+        _hook_state: &dyn HookState,
+    ) -> BeforeAddLiquidityResult {
+        BeforeAddLiquidityResult {
+            success: true,
+            hook_adjusted_balances_scaled_18: balances_scaled_18.to_vec(),
+        }
+    }
 
     /// Process after add liquidity (matches Python on_after_add_liquidity)
     fn on_after_add_liquidity(
         &self,
-        kind: AddLiquidityKind,
-        amounts_in_scaled_18: &[U256],
+        _kind: AddLiquidityKind,
+        _amounts_in_scaled_18: &[U256],
         amounts_in_raw: &[U256],
-        bpt_amount_out: &U256,
-        balances_scaled_18: &[U256],
-        hook_state: &HookState,
-    ) -> AfterAddLiquidityResult;
+        _bpt_amount_out: &U256,
+        _balances_scaled_18: &[U256],
+        _hook_state: &dyn HookState,
+    ) -> AfterAddLiquidityResult {
+        AfterAddLiquidityResult {
+            success: true,
+            hook_adjusted_amounts_in_raw: amounts_in_raw.to_vec(),
+        }
+    }
 
     /// Process before remove liquidity (matches Python on_before_remove_liquidity)
     fn on_before_remove_liquidity(
         &self,
-        kind: RemoveLiquidityKind,
-        max_bpt_amount_in: &U256,
-        min_amounts_out_scaled_18: &[U256],
+        _kind: RemoveLiquidityKind,
+        _max_bpt_amount_in: &U256,
+        _min_amounts_out_scaled_18: &[U256],
         balances_scaled_18: &[U256],
-        hook_state: &HookState,
-    ) -> BeforeRemoveLiquidityResult;
+        _hook_state: &dyn HookState,
+    ) -> BeforeRemoveLiquidityResult {
+        BeforeRemoveLiquidityResult {
+            success: true,
+            hook_adjusted_balances_scaled_18: balances_scaled_18.to_vec(),
+        }
+    }
 
     /// Process after remove liquidity (matches Python on_after_remove_liquidity)
     fn on_after_remove_liquidity(
         &self,
-        kind: RemoveLiquidityKind,
-        bpt_amount_in: &U256,
-        amounts_out_scaled_18: &[U256],
+        _kind: RemoveLiquidityKind,
+        _bpt_amount_in: &U256,
+        _amounts_out_scaled_18: &[U256],
         amounts_out_raw: &[U256],
-        balances_scaled_18: &[U256],
-        hook_state: &HookState,
-    ) -> AfterRemoveLiquidityResult;
+        _balances_scaled_18: &[U256],
+        _hook_state: &dyn HookState,
+    ) -> AfterRemoveLiquidityResult {
+        AfterRemoveLiquidityResult {
+            success: true,
+            hook_adjusted_amounts_out_raw: amounts_out_raw.to_vec(),
+        }
+    }
 
     /// Process before swap (matches Python on_before_swap)
-    fn on_before_swap(&self, swap_params: &SwapParams, hook_state: &HookState) -> BeforeSwapResult;
+    fn on_before_swap(
+        &self,
+        _swap_params: &SwapParams,
+        _hook_state: &dyn HookState,
+    ) -> BeforeSwapResult {
+        BeforeSwapResult {
+            success: true,
+            hook_adjusted_balances_scaled_18: vec![],
+        }
+    }
 
     /// Process after swap (matches Python on_after_swap)
     fn on_after_swap(
         &self,
-        after_swap_params: &AfterSwapParams,
-        hook_state: &HookState,
-    ) -> AfterSwapResult;
+        _after_swap_params: &AfterSwapParams,
+        _hook_state: &dyn HookState,
+    ) -> AfterSwapResult {
+        AfterSwapResult {
+            success: true,
+            hook_adjusted_amount_calculated_raw: U256::ZERO,
+        }
+    }
 
     /// Compute dynamic swap fee (matches Python on_compute_dynamic_swap_fee)
     fn on_compute_dynamic_swap_fee(
         &self,
-        swap_params: &SwapParams,
+        _swap_params: &SwapParams,
         static_swap_fee_percentage: &U256,
-        hook_state: &HookState,
-    ) -> DynamicSwapFeeResult;
+        _hook_state: &dyn HookState,
+    ) -> DynamicSwapFeeResult {
+        DynamicSwapFeeResult {
+            success: true,
+            dynamic_swap_fee: *static_swap_fee_percentage,
+        }
+    }
 }
 
 /// Default hook implementation (matches Python DefaultHook)
@@ -128,7 +167,7 @@ impl HookBase for DefaultHook {
         _max_amounts_in_scaled_18: &[U256],
         _min_bpt_amount_out: &U256,
         balances_scaled_18: &[U256],
-        _hook_state: &HookState,
+        _hook_state: &dyn HookState,
     ) -> BeforeAddLiquidityResult {
         BeforeAddLiquidityResult {
             success: true,
@@ -143,7 +182,7 @@ impl HookBase for DefaultHook {
         amounts_in_raw: &[U256],
         _bpt_amount_out: &U256,
         _balances_scaled_18: &[U256],
-        _hook_state: &HookState,
+        _hook_state: &dyn HookState,
     ) -> AfterAddLiquidityResult {
         AfterAddLiquidityResult {
             success: true,
@@ -157,7 +196,7 @@ impl HookBase for DefaultHook {
         _max_bpt_amount_in: &U256,
         _min_amounts_out_scaled_18: &[U256],
         balances_scaled_18: &[U256],
-        _hook_state: &HookState,
+        _hook_state: &dyn HookState,
     ) -> BeforeRemoveLiquidityResult {
         BeforeRemoveLiquidityResult {
             success: true,
@@ -172,7 +211,7 @@ impl HookBase for DefaultHook {
         _amounts_out_scaled_18: &[U256],
         amounts_out_raw: &[U256],
         _balances_scaled_18: &[U256],
-        _hook_state: &HookState,
+        _hook_state: &dyn HookState,
     ) -> AfterRemoveLiquidityResult {
         AfterRemoveLiquidityResult {
             success: true,
@@ -183,7 +222,7 @@ impl HookBase for DefaultHook {
     fn on_before_swap(
         &self,
         _swap_params: &SwapParams,
-        _hook_state: &HookState,
+        _hook_state: &dyn HookState,
     ) -> BeforeSwapResult {
         BeforeSwapResult {
             success: true,
@@ -194,7 +233,7 @@ impl HookBase for DefaultHook {
     fn on_after_swap(
         &self,
         _after_swap_params: &AfterSwapParams,
-        _hook_state: &HookState,
+        _hook_state: &dyn HookState,
     ) -> AfterSwapResult {
         AfterSwapResult {
             success: true,
@@ -206,7 +245,7 @@ impl HookBase for DefaultHook {
         &self,
         _swap_params: &SwapParams,
         static_swap_fee_percentage: &U256,
-        _hook_state: &HookState,
+        _hook_state: &dyn HookState,
     ) -> DynamicSwapFeeResult {
         DynamicSwapFeeResult {
             success: true,
