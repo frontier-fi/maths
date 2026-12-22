@@ -28,10 +28,13 @@ impl Vault {
     /// Get hook instance based on hook type
     fn get_hook(
         &self,
-        _hook_type: &Option<String>,
+        hook_type: &Option<String>,
         _hook_state: Option<&HookState>,
-    ) -> Box<dyn HookBase> {
-        Box::new(DefaultHook::new())
+    ) -> Result<Box<dyn HookBase>, PoolError> {
+        match hook_type {
+            Some(ht) if !ht.is_empty() => Err(PoolError::UnsupportedHookType(ht.clone())),
+            _ => Ok(Box::new(DefaultHook::new())),
+        }
     }
 
     /// Perform a swap operation
@@ -63,7 +66,7 @@ impl Vault {
                 };
 
                 // Get hook instance
-                let hook: Box<dyn HookBase> = self.get_hook(&base_state.hook_type, hook_state);
+                let hook: Box<dyn HookBase> = self.get_hook(&base_state.hook_type, hook_state)?;
 
                 // Execute swap
                 swap(
@@ -108,7 +111,7 @@ impl Vault {
         };
 
         // Create hook instance
-        let hook: Box<dyn HookBase> = self.get_hook(&base_state.hook_type, hook_state);
+        let hook: Box<dyn HookBase> = self.get_hook(&base_state.hook_type, hook_state)?;
 
         add_liquidity(
             add_liquidity_input,
@@ -146,7 +149,7 @@ impl Vault {
         };
 
         // Create hook instance
-        let hook: Box<dyn HookBase> = self.get_hook(&base_state.hook_type, hook_state);
+        let hook: Box<dyn HookBase> = self.get_hook(&base_state.hook_type, hook_state)?;
 
         remove_liquidity(
             remove_liquidity_input,
@@ -161,5 +164,77 @@ impl Vault {
 impl Default for Vault {
     fn default() -> Self {
         Vault::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pools::weighted::WeightedState;
+
+    fn sample_hooked_weighted_pool() -> PoolState {
+        let one = U256::from(1_000_000_000_000_000_000u64);
+        let half = U256::from(500_000_000_000_000_000u64);
+        let base = BasePoolState {
+            pool_address: "0x03722034317d8fb16845213bd3ce15439f9ce136".to_string(),
+            pool_type: "WEIGHTED".to_string(),
+            tokens: vec![
+                "0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9".to_string(),
+                "0xb19382073c7A0aDdbb56Ac6AF1808Fa49e377B75".to_string(),
+            ],
+            scaling_factors: vec![one, one],
+            token_rates: vec![one, one],
+            balances_live_scaled_18: vec![one * U256::from(2), one * U256::from(2)],
+            swap_fee: U256::from(10_000_000_000_000_000u64),
+            aggregate_swap_fee: U256::ZERO,
+            total_supply: one,
+            supports_unbalanced_liquidity: true,
+            hook_type: Some("ExitFee".to_string()),
+        };
+        PoolState::Weighted(WeightedState::new(base, vec![half, half]))
+    }
+
+    #[test]
+    fn rejects_unsupported_hook_type() {
+        let vault = Vault::new();
+        let pool_state = sample_hooked_weighted_pool();
+        let base = pool_state.base();
+        let expected = PoolError::UnsupportedHookType("ExitFee".to_string());
+
+        let swap_res = vault.swap(
+            &SwapInput {
+                amount_raw: U256::from(1_000_000u64),
+                swap_kind: SwapKind::GivenIn,
+                token_in: base.tokens[0].clone(),
+                token_out: base.tokens[1].clone(),
+            },
+            &PoolStateOrBuffer::Pool(Box::new(pool_state.clone())),
+            None,
+        );
+        assert_eq!(swap_res.unwrap_err(), expected);
+
+        let add_res = vault.add_liquidity(
+            &AddLiquidityInput {
+                pool: base.pool_address.clone(),
+                max_amounts_in_raw: vec![U256::from(1_000_000u64), U256::from(1_000_000u64)],
+                min_bpt_amount_out_raw: U256::ZERO,
+                kind: AddLiquidityKind::Unbalanced,
+            },
+            &pool_state,
+            None,
+        );
+        assert_eq!(add_res.unwrap_err(), expected);
+
+        let remove_res = vault.remove_liquidity(
+            &RemoveLiquidityInput {
+                pool: base.pool_address.clone(),
+                min_amounts_out_raw: vec![U256::ONE, U256::ONE],
+                max_bpt_amount_in_raw: U256::from(1_000_000u64),
+                kind: RemoveLiquidityKind::Proportional,
+            },
+            &pool_state,
+            None,
+        );
+        assert_eq!(remove_res.unwrap_err(), expected);
     }
 }

@@ -35,14 +35,10 @@ pip install -e ".[dev]"
 
 ## Hooks Support
 
-Hooks are supported on a case by case basis.
+No built-in hooks are bundled in this package, but generic hook plumbing is supported so custom hooks can be plugged in via `custom_hook_classes`:
 
-When a pool has a hook type included in the pool data relevant hook data must also be passed as an input to any Vault operation. See [Remove Liquidity example](#remove-liquidity) below.
-
-Currently supported hooks:
-
-* ExitFeeHook
-  * This hook implements the ExitFeeHookExample found in [mono-repo](https://github.com/balancer/balancer-v3-monorepo/blob/c848c849cb44dc35f05d15858e4fba9f17e92d5e/pkg/pool-hooks/contracts/ExitFeeHookExample.sol)
+- Subclass `HookBase` and pass a map of hook classes to `Vault(custom_hook_classes=...)`.
+- When a pool state specifies `hook_type`, pass the matching `HookState` (`HookStateBase`) as the optional `hook_state` argument to `vault.swap`, `vault.add_liquidity`, or `vault.remove_liquidity`.
 
 ## Examples
 
@@ -128,15 +124,12 @@ calculated_result = vault.add_liquidity(
 
 ### Remove Liquidity
 
-This example shows how to calculate the result of a remove liqudity operation when the pool is registered with the ExitFee hook.
-
 ```python
 from src.vault import Vault
 from src.remove_liquidity import RemoveLiquidityInput, RemoveLiquidityKind
 
 pool = {
     "poolType": "WEIGHTED",
-    "hookType": "ExitFee",
     "chainId": "11155111",
     "blockNumber": "5955145",
     "poolAddress": "0x03722034317d8fb16845213bd3ce15439f9ce136",
@@ -160,17 +153,11 @@ remove_liquidity_input = RemoveLiquidityInput(
     kind=RemoveLiquidityKind.PROPORTIONAL,
 )
 
-input_hook_state = {
-    'removeLiquidityHookFeePercentage': 0,
-    'tokens': pool['tokens'],
-}
-
 vault = Vault()
 
 calculated_result = vault.remove_liquidity(
     remove_liquidity_input,
     pool,
-    hook_state=input_hook_state
 )
 ```
 
