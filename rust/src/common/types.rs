@@ -102,6 +102,7 @@ pub struct BasePoolState {
 /// Pool state - can be any specific pool type
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
+#[allow(clippy::large_enum_variant)]
 pub enum PoolState {
     /// Base pool state
     Base(BasePoolState),
@@ -109,19 +110,8 @@ pub enum PoolState {
     Weighted(crate::pools::weighted::WeightedState),
     /// Stable pool state
     Stable(crate::pools::stable::stable_data::StableState),
-
     /// Gyro ECLP pool state
     GyroECLP(crate::pools::gyro::gyro_eclp_data::GyroECLPState),
-    /// ReClamm pool state
-    ReClamm(crate::pools::reclamm::reclamm_data::ReClammState),
-    /// ReClammV2 pool state
-    ReClammV2(crate::pools::reclammv2::reclammv2_data::ReClammV2State),
-    /// QuantAMM pool state
-    QuantAmm(crate::pools::quantamm::quantamm_data::QuantAmmState),
-    /// Liquidity bootstrapping pool state
-    LiquidityBootstrapping(crate::pools::liquidity_bootstrapping::liquidity_bootstrapping_data::LiquidityBootstrappingState),
-    /// FixedPriceLBP pool state
-    FixedPriceLBP(crate::pools::fixed_price_lbp::fixed_price_lbp_data::FixedPriceLBPState),
 }
 
 /// Union type for pool states - can be either a normal pool or a buffer pool
@@ -192,15 +182,7 @@ impl PoolState {
             PoolState::Base(base) => base,
             PoolState::Weighted(weighted) => weighted.base(),
             PoolState::Stable(stable) => &stable.base,
-
             PoolState::GyroECLP(gyro_eclp) => &gyro_eclp.base,
-            PoolState::ReClamm(re_clamm) => &re_clamm.base,
-            PoolState::ReClammV2(re_clamm_v2) => &re_clamm_v2.base,
-            PoolState::QuantAmm(quant_amm) => &quant_amm.base,
-            PoolState::LiquidityBootstrapping(liquidity_bootstrapping) => {
-                &liquidity_bootstrapping.base
-            }
-            PoolState::FixedPriceLBP(fixed_price_lbp) => &fixed_price_lbp.base,
         }
     }
 

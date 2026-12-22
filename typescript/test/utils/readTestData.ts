@@ -1,39 +1,14 @@
 import { BufferState } from '@/buffer/data';
 import { GyroECLPState } from '@/gyro';
-import { ReClammState } from '@/reClamm';
 import type { StableState } from '@/stable/data';
 import type { WeightedState } from '@/weighted/data';
-import type { LiquidityBootstrappingState } from '@/liquidityBootstrapping';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { QuantAmmState } from '@/quantAmm/quantAmmData';
-import { ReClammV2State } from '@/reClammV2';
-import { FixedPriceLBPState } from '@/fixedPriceLBP';
-import { type HookState } from '../../src/hooks/types';
-import { mapHookState } from './mapHookState';
-
-type HookData = {
-    address: string;
-    type: string;
-    enableHookAdjustedAmounts: boolean;
-    shouldCallAfterSwap: boolean;
-    shouldCallBeforeSwap: boolean;
-    shouldCallAfterInitialize: boolean;
-    shouldCallBeforeInitialize: boolean;
-    shouldCallAfterAddLiquidity: boolean;
-    shouldCallBeforeAddLiquidity: boolean;
-    shouldCallAfterRemoveLiquidity: boolean;
-    shouldCallBeforeRemoveLiquidity: boolean;
-    shouldCallComputeDynamicSwapFee: boolean;
-    dynamicData?: Record<string, string>;
-};
 
 type PoolBase = {
     chainId: number;
     blockNumber: number;
     poolAddress: string;
-    hookType?: string;
-    hook?: HookState;
 };
 
 type WeightedPool = PoolBase & WeightedState;
@@ -44,26 +19,7 @@ type BufferPool = PoolBase & BufferState;
 
 type GyroEPool = PoolBase & GyroECLPState;
 
-type ReClammPool = PoolBase & ReClammState;
-
-type ReClammPoolV2 = PoolBase & ReClammV2State;
-
-type LiquidityBootstrappingPool = PoolBase & LiquidityBootstrappingState;
-
-type QuantAmmPool = PoolBase & QuantAmmState;
-
-type FixedPriceLBPPool = PoolBase & FixedPriceLBPState;
-
-type SupportedPools =
-    | WeightedPool
-    | StablePool
-    | BufferPool
-    | GyroEPool
-    | ReClammPool
-    | ReClammPoolV2
-    | LiquidityBootstrappingPool
-    | QuantAmmPool
-    | FixedPriceLBPPool;
+type SupportedPools = WeightedPool | StablePool | BufferPool | GyroEPool;
 
 type PoolsMap = Map<string, SupportedPools>;
 
@@ -182,11 +138,9 @@ type TransformBigintToString<T> = {
           : T[K];
 };
 
-function mapPool(
-    pool: TransformBigintToString<SupportedPools> & { hook?: HookData },
-): SupportedPools {
+function mapPool(pool: TransformBigintToString<SupportedPools>): SupportedPools {
     if (pool.poolType === 'WEIGHTED') {
-        const weightedPool = {
+        return {
             ...pool,
             scalingFactors: pool.scalingFactors.map((sf) => BigInt(sf)),
             swapFee: BigInt(pool.swapFee),
@@ -207,23 +161,9 @@ function mapPool(
                     ? true
                     : pool.supportsUnbalancedLiquidity,
         };
-
-        // Map hook data to HookState if present
-        if (pool.hook) {
-            const hookState = mapHookState(pool.hook as HookData, {
-                tokens: pool.tokens,
-            });
-            return {
-                ...weightedPool,
-                hookType: hookState.hookType,
-                hook: hookState,
-            };
-        }
-
-        return weightedPool;
     }
     if (pool.poolType === 'STABLE') {
-        const stablePool = {
+        return {
             ...pool,
             scalingFactors: pool.scalingFactors.map((sf) => BigInt(sf)),
             swapFee: BigInt(pool.swapFee),
@@ -239,21 +179,6 @@ function mapPool(
                     ? true
                     : pool.supportsUnbalancedLiquidity,
         };
-
-        // Map hook data to HookState if present
-        if (pool.hook) {
-            const hookState = mapHookState(pool.hook as HookData, {
-                tokens: pool.tokens,
-                amp: stablePool.amp,
-            });
-            return {
-                ...stablePool,
-                hookType: hookState.hookType,
-                hook: hookState,
-            };
-        }
-
-        return stablePool;
     }
     if (pool.poolType === 'Buffer') {
         return {
@@ -290,96 +215,6 @@ function mapPool(
             w: BigInt(pool.w),
             z: BigInt(pool.z),
             dSq: BigInt(pool.dSq),
-        };
-    }
-    if (pool.poolType === 'RECLAMM' || pool.poolType === 'RECLAMM_V2') {
-        return {
-            ...pool,
-            scalingFactors: pool.scalingFactors.map((sf) => BigInt(sf)),
-            swapFee: BigInt(pool.swapFee),
-            balancesLiveScaled18: pool.balancesLiveScaled18.map((b) =>
-                BigInt(b),
-            ),
-            tokenRates: pool.tokenRates.map((r) => BigInt(r)),
-            totalSupply: BigInt(pool.totalSupply),
-            aggregateSwapFee: BigInt(pool.aggregateSwapFee ?? '0'),
-            supportsUnbalancedLiquidity: false,
-            lastVirtualBalances: pool.lastVirtualBalances.map((b) => BigInt(b)),
-            dailyPriceShiftBase: BigInt(pool.dailyPriceShiftBase),
-            lastTimestamp: BigInt(pool.lastTimestamp),
-            currentTimestamp: BigInt(pool.currentTimestamp),
-            centerednessMargin: BigInt(pool.centerednessMargin),
-            startFourthRootPriceRatio: BigInt(pool.startFourthRootPriceRatio),
-            endFourthRootPriceRatio: BigInt(pool.endFourthRootPriceRatio),
-            priceRatioUpdateStartTime: BigInt(pool.priceRatioUpdateStartTime),
-            priceRatioUpdateEndTime: BigInt(pool.priceRatioUpdateEndTime),
-        };
-    }
-    if (pool.poolType === 'LIQUIDITY_BOOTSTRAPPING') {
-        return {
-            ...pool,
-            scalingFactors: pool.scalingFactors.map((sf) => BigInt(sf)),
-            swapFee: BigInt(pool.swapFee),
-            balancesLiveScaled18: pool.balancesLiveScaled18.map((b) =>
-                BigInt(b),
-            ),
-            startTime: BigInt(pool.startTime),
-            endTime: BigInt(pool.endTime),
-            tokenRates: pool.tokenRates.map((r) => BigInt(r)),
-            totalSupply: BigInt(pool.totalSupply),
-            weights: (
-                pool as TransformBigintToString<LiquidityBootstrappingPool>
-            ).weights.map((w) => BigInt(w)),
-            startWeights: pool.startWeights.map((w) => BigInt(w)),
-            endWeights: pool.endWeights.map((w) => BigInt(w)),
-            aggregateSwapFee: BigInt(pool.aggregateSwapFee ?? '0'),
-            // smart contracts allow for unbalanced liquidity. Due to low likelihood
-            // of this being within maths/SOR, we set it to false
-            supportsUnbalancedLiquidity: false,
-            currentTimestamp: BigInt(pool.currentTimestamp ?? Date.now()),
-        };
-    }
-    if (pool.poolType === 'QUANT_AMM_WEIGHTED') {
-        return {
-            ...pool,
-            scalingFactors: pool.scalingFactors.map((sf) => BigInt(sf)),
-            swapFee: BigInt(pool.swapFee),
-            balancesLiveScaled18: pool.balancesLiveScaled18.map((b) =>
-                BigInt(b),
-            ),
-            tokenRates: pool.tokenRates.map((r) => BigInt(r)),
-            totalSupply: BigInt(pool.totalSupply),
-            aggregateSwapFee: BigInt(pool.aggregateSwapFee ?? '0'),
-            supportsUnbalancedLiquidity:
-                pool.supportsUnbalancedLiquidity === undefined
-                    ? true
-                    : pool.supportsUnbalancedLiquidity,
-            maxTradeSizeRatio: BigInt(pool.maxTradeSizeRatio),
-            firstFourWeightsAndMultipliers:
-                pool.firstFourWeightsAndMultipliers.map((w) => BigInt(w)),
-            secondFourWeightsAndMultipliers:
-                pool.secondFourWeightsAndMultipliers.map((w) => BigInt(w)),
-            currentTimestamp: BigInt(pool.currentTimestamp),
-            lastInteropTime: BigInt(pool.lastInteropTime),
-            lastUpdateTime: BigInt(pool.lastUpdateTime),
-        };
-    }
-    if (pool.poolType === 'FIXED_PRICE_LBP') {
-        return {
-            ...pool,
-            scalingFactors: pool.scalingFactors.map((sf) => BigInt(sf)),
-            swapFee: BigInt(pool.swapFee),
-            balancesLiveScaled18: pool.balancesLiveScaled18.map((b) =>
-                BigInt(b),
-            ),
-            tokenRates: pool.tokenRates.map((r) => BigInt(r)),
-            totalSupply: BigInt(pool.totalSupply),
-            aggregateSwapFee: BigInt(pool.aggregateSwapFee ?? '0'),
-            supportsUnbalancedLiquidity: false,
-            projectTokenRate: BigInt(pool.projectTokenRate),
-            startTime: BigInt(pool.startTime),
-            endTime: BigInt(pool.endTime),
-            currentTimestamp: BigInt(pool.currentTimestamp),
         };
     }
     console.log(pool);

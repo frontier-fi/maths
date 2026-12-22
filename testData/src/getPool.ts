@@ -1,14 +1,9 @@
 import type { Address } from 'viem';
 import { WeightedPool } from './weightedPool';
 import { StablePool } from './stablePool';
-import type { PoolBase, HookData } from './types';
+import type { PoolBase } from './types';
 import { BufferPool } from './buffer';
 import { GyroECLPPool } from './gyroECLP';
-import { ReClammPool } from './reClamm';
-import { LiquidityBootstrappingPool } from './liquidityBootstrappingPool';
-import { QuantAmmPool } from './quantAmm';
-import { FixedPriceLBPPool } from './fixedPriceLBP';
-import { fetchHookData } from './hooks/fetchHookData';
 
 export async function getPool(
     rpcUrl: string,
@@ -20,27 +15,12 @@ export async function getPool(
     // Find onchain data fetching via pool type
     const poolData: Record<
         string,
-        | WeightedPool
-        | StablePool
-        | BufferPool
-        | GyroECLPPool
-        | ReClammPool
-        | LiquidityBootstrappingPool
-        | QuantAmmPool
-        | FixedPriceLBPPool
+        WeightedPool | StablePool | BufferPool | GyroECLPPool
     > = {
         WEIGHTED: new WeightedPool(rpcUrl, chainId),
         STABLE: new StablePool(rpcUrl, chainId),
         Buffer: new BufferPool(rpcUrl, chainId),
         GYROE: new GyroECLPPool(rpcUrl, chainId),
-        LIQUIDITY_BOOTSTRAPPING: new LiquidityBootstrappingPool(
-            rpcUrl,
-            chainId,
-        ),
-        RECLAMM: new ReClammPool(rpcUrl, chainId),
-        RECLAMM_V2: new ReClammPool(rpcUrl, chainId),
-        QUANT_AMM_WEIGHTED: new QuantAmmPool(rpcUrl, chainId),
-        FIXED_PRICE_LBP: new FixedPriceLBPPool(rpcUrl, chainId),
     };
     if (!poolData[poolType])
         throw new Error(`getPool: Unsupported pool type: ${poolType}`);
@@ -56,14 +36,6 @@ export async function getPool(
     );
     console.log('Done');
 
-    // Fetch hook data for all pools except Buffer pools (which don't support hooks)
-    let hook: HookData | undefined;
-    if (poolType !== 'Buffer') {
-        console.log('Fetching hook data...');
-        hook = await fetchHookData(rpcUrl, chainId, poolAddress, blockNumber);
-        console.log('Done');
-    }
-
     return {
         chainId,
         blockNumber,
@@ -71,6 +43,5 @@ export async function getPool(
         poolAddress,
         ...immutable,
         ...mutable,
-        ...(hook && { hook }), // Only include if hook exists
     };
 }

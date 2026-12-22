@@ -1,9 +1,6 @@
 import { GyroECLPState } from '@/gyro';
 import { StableState } from '@/stable';
 import { WeightedState } from '@/weighted';
-import { ReClammState } from '@/reClamm';
-import { QuantAmmState } from '@/quantAmm';
-import { FixedPriceLBPState } from '@/fixedPriceLBP';
 
 /**
  * State of a pool. Note - rates, fees, totalSupply use scaled 18.
@@ -26,10 +23,7 @@ export type PoolState =
     | BasePoolState
     | WeightedState
     | StableState
-    | GyroECLPState
-    | ReClammState
-    | QuantAmmState
-    | FixedPriceLBPState;
+    | GyroECLPState;
 
 export enum SwapKind {
     GivenIn = 0,

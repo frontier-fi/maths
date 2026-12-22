@@ -1,7 +1,4 @@
-from test.utils.map_pool_state import (
-    map_pool_and_hook_state,
-    transform_strings_to_ints,
-)
+from test.utils.map_pool_state import map_pool_state, transform_strings_to_ints
 from test.utils.read_test_data import read_test_data
 
 from src.common.types import SwapInput, SwapKind
@@ -21,7 +18,7 @@ def test_swaps():
         pool = test_data["pools"][swap_test["test"]]
         # note any amounts must be passed as ints not strings
         pool_with_ints = transform_strings_to_ints(pool)
-        pool_state, hook_state = map_pool_and_hook_state(pool_with_ints)
+        pool_state = map_pool_state(pool_with_ints)
         calculated_amount = vault.swap(
             swap_input=SwapInput(
                 amount_raw=int(swap_test["amountRaw"]),
@@ -30,7 +27,6 @@ def test_swaps():
                 swap_kind=SwapKind(swap_test["swapKind"]),
             ),
             pool_state=pool_state,
-            hook_state=hook_state,
         )
         if pool["poolType"] == "Buffer":
             assert are_big_ints_within_percent(

@@ -1,42 +1,25 @@
 //! Hook types and state definitions
 
-use super::akron::AkronHookState;
-use super::directional_fee::DirectionalFeeHookState;
-use super::exit_fee::ExitFeeHookState;
-use super::stable_surge::StableSurgeHookState;
 use crate::common::types::{HookStateBase, SwapKind};
 use alloy_primitives::U256;
 use serde::{Deserialize, Serialize};
 
-/// Hook state - can be any specific hook type
+/// Generic hook state base struct
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum HookState {
-    /// Akron hook state
-    Akron(AkronHookState),
-    /// Directional fee hook state
-    DirectionalFee(DirectionalFeeHookState),
-    /// Exit fee hook state
-    ExitFee(ExitFeeHookState),
-    /// Stable surge hook state
-    StableSurge(StableSurgeHookState),
+pub struct HookState {
+    pub hook_type: String,
 }
 
 impl HookState {
     /// Get the hook type
     pub fn hook_type(&self) -> &str {
-        match self {
-            HookState::Akron(state) => state.hook_type(),
-            HookState::DirectionalFee(state) => state.hook_type(),
-            HookState::ExitFee(state) => state.hook_type(),
-            HookState::StableSurge(state) => state.hook_type(),
-        }
+        &self.hook_type
     }
 }
 
 impl HookStateBase for HookState {
     fn hook_type(&self) -> &str {
-        self.hook_type()
+        &self.hook_type
     }
 }
 

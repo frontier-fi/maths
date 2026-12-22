@@ -2,12 +2,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from src.common.base_pool_state import BasePoolState
-from src.pools.fixed_price_lbp.fixed_price_lbp_data import FixedPriceLBPState
-from src.pools.gyro.gyro_2clp_data import Gyro2CLPState
 from src.pools.gyro.gyro_eclp_data import GyroECLPState
-from src.pools.quantamm.quantamm_data import QuantAmmState
-from src.pools.reclamm.reclamm_data import ReClammState
-from src.pools.reclamm_v2.reclamm_v2_data import ReClammV2State
 from src.pools.stable.stable_data import StableState
 from src.pools.weighted.weighted_data import WeightedState
 
@@ -69,14 +64,4 @@ class SwapResult:
     amount_out_raw: int
 
 
-PoolState = (
-    BasePoolState
-    | WeightedState
-    | StableState
-    | Gyro2CLPState
-    | GyroECLPState
-    | ReClammState
-    | ReClammV2State
-    | QuantAmmState
-    | FixedPriceLBPState
-)
+PoolState = BasePoolState | WeightedState | StableState | GyroECLPState

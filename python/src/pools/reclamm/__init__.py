@@ -1,3 +1,0 @@
-"""
-ReClamm pool implementation.
-"""

@@ -33,9 +33,6 @@ fn test_swaps() {
 
     for swap_test in test_data.swaps {
         println!("Swap Test: {}", swap_test.test);
-        // if swap_test.test != "8453-32641745-ReClamm-V2-Out-Of-Range.json" {
-        //     continue;
-        // }
 
         // Get the pool data for this test
         let pool_data = test_data
@@ -60,11 +57,7 @@ fn test_swaps() {
 
         // Perform swap operation
         let result = vault
-            .swap(
-                &swap_input,
-                &pool_state_or_buffer,
-                test_data.hook_state.as_ref(), // Pass hook state from test data
-            )
+            .swap(&swap_input, &pool_state_or_buffer, None)
             .expect("Swap failed");
 
         // Check if this is a Buffer pool (which has tolerance)

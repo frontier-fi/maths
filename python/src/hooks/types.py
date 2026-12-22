@@ -4,10 +4,14 @@ from typing import List
 
 from src.common.swap_params import SwapParams
 from src.common.types import AddLiquidityKind, RemoveLiquidityKind, SwapKind
-from src.hooks.exit_fee.types import ExitFeeHookState
-from src.hooks.stable_surge.types import StableSurgeHookState
 
-HookState = StableSurgeHookState | ExitFeeHookState
+
+@dataclass
+class HookStateBase:
+    hook_type: str
+
+
+HookState = HookStateBase
 
 
 @dataclass
