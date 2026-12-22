@@ -45,12 +45,12 @@ pub trait HookBase: Send + Sync {
         _kind: AddLiquidityKind,
         _max_amounts_in_scaled_18: &[U256],
         _min_bpt_amount_out: &U256,
-        balances_scaled_18: &[U256],
+        _balances_scaled_18: &[U256],
         _hook_state: &dyn HookState,
     ) -> BeforeAddLiquidityResult {
         BeforeAddLiquidityResult {
-            success: true,
-            hook_adjusted_balances_scaled_18: balances_scaled_18.to_vec(),
+            success: false,
+            hook_adjusted_balances_scaled_18: vec![],
         }
     }
 
@@ -59,14 +59,14 @@ pub trait HookBase: Send + Sync {
         &self,
         _kind: AddLiquidityKind,
         _amounts_in_scaled_18: &[U256],
-        amounts_in_raw: &[U256],
+        _amounts_in_raw: &[U256],
         _bpt_amount_out: &U256,
         _balances_scaled_18: &[U256],
         _hook_state: &dyn HookState,
     ) -> AfterAddLiquidityResult {
         AfterAddLiquidityResult {
-            success: true,
-            hook_adjusted_amounts_in_raw: amounts_in_raw.to_vec(),
+            success: false,
+            hook_adjusted_amounts_in_raw: vec![],
         }
     }
 
@@ -76,12 +76,12 @@ pub trait HookBase: Send + Sync {
         _kind: RemoveLiquidityKind,
         _max_bpt_amount_in: &U256,
         _min_amounts_out_scaled_18: &[U256],
-        balances_scaled_18: &[U256],
+        _balances_scaled_18: &[U256],
         _hook_state: &dyn HookState,
     ) -> BeforeRemoveLiquidityResult {
         BeforeRemoveLiquidityResult {
-            success: true,
-            hook_adjusted_balances_scaled_18: balances_scaled_18.to_vec(),
+            success: false,
+            hook_adjusted_balances_scaled_18: vec![],
         }
     }
 
@@ -91,13 +91,13 @@ pub trait HookBase: Send + Sync {
         _kind: RemoveLiquidityKind,
         _bpt_amount_in: &U256,
         _amounts_out_scaled_18: &[U256],
-        amounts_out_raw: &[U256],
+        _amounts_out_raw: &[U256],
         _balances_scaled_18: &[U256],
         _hook_state: &dyn HookState,
     ) -> AfterRemoveLiquidityResult {
         AfterRemoveLiquidityResult {
-            success: true,
-            hook_adjusted_amounts_out_raw: amounts_out_raw.to_vec(),
+            success: false,
+            hook_adjusted_amounts_out_raw: vec![],
         }
     }
 
@@ -108,7 +108,7 @@ pub trait HookBase: Send + Sync {
         _hook_state: &dyn HookState,
     ) -> BeforeSwapResult {
         BeforeSwapResult {
-            success: true,
+            success: false,
             hook_adjusted_balances_scaled_18: vec![],
         }
     }
@@ -120,7 +120,7 @@ pub trait HookBase: Send + Sync {
         _hook_state: &dyn HookState,
     ) -> AfterSwapResult {
         AfterSwapResult {
-            success: true,
+            success: false,
             hook_adjusted_amount_calculated_raw: U256::ZERO,
         }
     }
@@ -129,12 +129,12 @@ pub trait HookBase: Send + Sync {
     fn on_compute_dynamic_swap_fee(
         &self,
         _swap_params: &SwapParams,
-        static_swap_fee_percentage: &U256,
+        _static_swap_fee_percentage: &U256,
         _hook_state: &dyn HookState,
     ) -> DynamicSwapFeeResult {
         DynamicSwapFeeResult {
-            success: true,
-            dynamic_swap_fee: *static_swap_fee_percentage,
+            success: false,
+            dynamic_swap_fee: U256::ZERO,
         }
     }
 }
@@ -159,98 +159,6 @@ impl HookBase for DefaultHook {
 
     fn config(&self) -> &HookConfig {
         &self.config
-    }
-
-    fn on_before_add_liquidity(
-        &self,
-        _kind: AddLiquidityKind,
-        _max_amounts_in_scaled_18: &[U256],
-        _min_bpt_amount_out: &U256,
-        balances_scaled_18: &[U256],
-        _hook_state: &dyn HookState,
-    ) -> BeforeAddLiquidityResult {
-        BeforeAddLiquidityResult {
-            success: true,
-            hook_adjusted_balances_scaled_18: balances_scaled_18.to_vec(),
-        }
-    }
-
-    fn on_after_add_liquidity(
-        &self,
-        _kind: AddLiquidityKind,
-        _amounts_in_scaled_18: &[U256],
-        amounts_in_raw: &[U256],
-        _bpt_amount_out: &U256,
-        _balances_scaled_18: &[U256],
-        _hook_state: &dyn HookState,
-    ) -> AfterAddLiquidityResult {
-        AfterAddLiquidityResult {
-            success: true,
-            hook_adjusted_amounts_in_raw: amounts_in_raw.to_vec(),
-        }
-    }
-
-    fn on_before_remove_liquidity(
-        &self,
-        _kind: RemoveLiquidityKind,
-        _max_bpt_amount_in: &U256,
-        _min_amounts_out_scaled_18: &[U256],
-        balances_scaled_18: &[U256],
-        _hook_state: &dyn HookState,
-    ) -> BeforeRemoveLiquidityResult {
-        BeforeRemoveLiquidityResult {
-            success: true,
-            hook_adjusted_balances_scaled_18: balances_scaled_18.to_vec(),
-        }
-    }
-
-    fn on_after_remove_liquidity(
-        &self,
-        _kind: RemoveLiquidityKind,
-        _bpt_amount_in: &U256,
-        _amounts_out_scaled_18: &[U256],
-        amounts_out_raw: &[U256],
-        _balances_scaled_18: &[U256],
-        _hook_state: &dyn HookState,
-    ) -> AfterRemoveLiquidityResult {
-        AfterRemoveLiquidityResult {
-            success: true,
-            hook_adjusted_amounts_out_raw: amounts_out_raw.to_vec(),
-        }
-    }
-
-    fn on_before_swap(
-        &self,
-        _swap_params: &SwapParams,
-        _hook_state: &dyn HookState,
-    ) -> BeforeSwapResult {
-        BeforeSwapResult {
-            success: true,
-            hook_adjusted_balances_scaled_18: vec![],
-        }
-    }
-
-    fn on_after_swap(
-        &self,
-        _after_swap_params: &AfterSwapParams,
-        _hook_state: &dyn HookState,
-    ) -> AfterSwapResult {
-        AfterSwapResult {
-            success: true,
-            hook_adjusted_amount_calculated_raw: U256::ZERO,
-        }
-    }
-
-    fn on_compute_dynamic_swap_fee(
-        &self,
-        _swap_params: &SwapParams,
-        static_swap_fee_percentage: &U256,
-        _hook_state: &dyn HookState,
-    ) -> DynamicSwapFeeResult {
-        DynamicSwapFeeResult {
-            success: true,
-            dynamic_swap_fee: *static_swap_fee_percentage,
-        }
     }
 }
 

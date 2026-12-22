@@ -799,3 +799,244 @@ fn custom_remove_liquidity_exit_fee_hook_and_mismatched_state() {
         PoolError::BeforeRemoveLiquidityHookFailed
     );
 }
+
+#[test]
+fn unimplemented_enabled_callbacks_fail_closed() {
+    let pool_state = sample_weighted_pool(Some("Flag"));
+    let pool_or_buf = PoolStateOrBuffer::Pool(Box::new(pool_state.clone()));
+
+    let swap_cases = [
+        (
+            HookConfig {
+                should_call_after_swap: true,
+                enable_hook_adjusted_amounts: true,
+                ..HookConfig::default()
+            },
+            PoolError::AfterSwapHookFailed,
+        ),
+        (
+            HookConfig {
+                should_call_before_swap: true,
+                ..HookConfig::default()
+            },
+            PoolError::BeforeSwapHookFailed,
+        ),
+    ];
+    for (config, expected) in swap_cases {
+        let vault = Vault::with_hooks([(
+            "Flag".to_string(),
+            Box::new(FlagHook {
+                name: "Flag",
+                config,
+            }) as Box<dyn HookBase>,
+        )]);
+        assert_eq!(
+            vault
+                .swap(
+                    &sample_swap_input(&pool_state),
+                    &pool_or_buf,
+                    Some(&DummyHookState),
+                )
+                .unwrap_err(),
+            expected
+        );
+    }
+
+    let add_cases = [
+        (
+            HookConfig {
+                should_call_before_add_liquidity: true,
+                ..HookConfig::default()
+            },
+            PoolError::BeforeAddLiquidityHookFailed,
+        ),
+        (
+            HookConfig {
+                should_call_after_add_liquidity: true,
+                ..HookConfig::default()
+            },
+            PoolError::AfterAddLiquidityHookFailed,
+        ),
+    ];
+    for (config, expected) in add_cases {
+        let vault = Vault::with_hooks([(
+            "Flag".to_string(),
+            Box::new(FlagHook {
+                name: "Flag",
+                config,
+            }) as Box<dyn HookBase>,
+        )]);
+        assert_eq!(
+            vault
+                .add_liquidity(
+                    &sample_add_input(&pool_state),
+                    &pool_state,
+                    Some(&DummyHookState),
+                )
+                .unwrap_err(),
+            expected
+        );
+    }
+
+    let remove_cases = [
+        (
+            HookConfig {
+                should_call_before_remove_liquidity: true,
+                ..HookConfig::default()
+            },
+            PoolError::BeforeRemoveLiquidityHookFailed,
+        ),
+        (
+            HookConfig {
+                should_call_after_remove_liquidity: true,
+                ..HookConfig::default()
+            },
+            PoolError::AfterRemoveLiquidityHookFailed,
+        ),
+    ];
+    for (config, expected) in remove_cases {
+        let vault = Vault::with_hooks([(
+            "Flag".to_string(),
+            Box::new(FlagHook {
+                name: "Flag",
+                config,
+            }) as Box<dyn HookBase>,
+        )]);
+        assert_eq!(
+            vault
+                .remove_liquidity(
+                    &sample_remove_input(&pool_state),
+                    &pool_state,
+                    Some(&DummyHookState),
+                )
+                .unwrap_err(),
+            expected
+        );
+    }
+}
+
+struct DynamicFeeHookState {
+    dynamic_swap_fee: U256,
+    success: bool,
+}
+
+impl HookState for DynamicFeeHookState {
+    fn hook_type(&self) -> &str {
+        "DynamicFee"
+    }
+}
+
+struct DynamicFeeHook {
+    config: HookConfig,
+}
+
+impl DynamicFeeHook {
+    fn new() -> Self {
+        Self {
+            config: HookConfig {
+                should_call_compute_dynamic_swap_fee: true,
+                ..HookConfig::default()
+            },
+        }
+    }
+}
+
+impl HookBase for DynamicFeeHook {
+    fn hook_type(&self) -> &str {
+        "DynamicFee"
+    }
+
+    fn config(&self) -> &HookConfig {
+        &self.config
+    }
+
+    fn on_compute_dynamic_swap_fee(
+        &self,
+        _swap_params: &SwapParams,
+        static_swap_fee_percentage: &U256,
+        hook_state: &dyn HookState,
+    ) -> DynamicSwapFeeResult {
+        match hook_state.downcast_ref::<DynamicFeeHookState>() {
+            Some(state) => DynamicSwapFeeResult {
+                success: state.success,
+                dynamic_swap_fee: state.dynamic_swap_fee,
+            },
+            None => DynamicSwapFeeResult {
+                success: false,
+                dynamic_swap_fee: *static_swap_fee_percentage,
+            },
+        }
+    }
+}
+
+#[test]
+fn custom_dynamic_swap_fee_hook_matches_static_fee() {
+    let dynamic_fee = U256::from(WAD / 20); // 5%
+    let base_pool = sample_weighted_pool(None); // 1% static fee
+    let hooked_pool = sample_weighted_pool(Some("DynamicFee"));
+    let static_dynamic_fee_pool = match sample_weighted_pool(None) {
+        PoolState::Weighted(mut ws) => {
+            ws.base.swap_fee = dynamic_fee;
+            PoolState::Weighted(ws)
+        }
+        _ => unreachable!(),
+    };
+
+    let vault = Vault::with_hooks([(
+        "DynamicFee".to_string(),
+        Box::new(DynamicFeeHook::new()) as Box<dyn HookBase>,
+    )]);
+    let base_tokens = base_pool.base().tokens.clone();
+
+    let state_ok = DynamicFeeHookState {
+        dynamic_swap_fee: dynamic_fee,
+        success: true,
+    };
+    let state_fail = DynamicFeeHookState {
+        dynamic_swap_fee: dynamic_fee,
+        success: false,
+    };
+
+    for swap_kind in [SwapKind::GivenIn, SwapKind::GivenOut] {
+        let swap_in = SwapInput {
+            amount_raw: U256::from(100_000_000u64),
+            swap_kind,
+            token_in: base_tokens[0].clone(),
+            token_out: base_tokens[1].clone(),
+        };
+
+        let hooked_result = vault
+            .swap(
+                &swap_in,
+                &PoolStateOrBuffer::Pool(Box::new(hooked_pool.clone())),
+                Some(&state_ok),
+            )
+            .unwrap();
+        let expected = vault
+            .swap(
+                &swap_in,
+                &PoolStateOrBuffer::Pool(Box::new(static_dynamic_fee_pool.clone())),
+                None,
+            )
+            .unwrap();
+        let static_baseline = vault
+            .swap(
+                &swap_in,
+                &PoolStateOrBuffer::Pool(Box::new(base_pool.clone())),
+                None,
+            )
+            .unwrap();
+
+        assert_eq!(hooked_result, expected);
+        assert_ne!(hooked_result, static_baseline);
+
+        let fallback_result = vault
+            .swap(
+                &swap_in,
+                &PoolStateOrBuffer::Pool(Box::new(hooked_pool.clone())),
+                Some(&state_fail),
+            )
+            .unwrap();
+        assert_eq!(fallback_result, static_baseline);
+    }
+}
