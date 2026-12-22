@@ -125,26 +125,26 @@ calculated_result = vault.add_liquidity(
 ### Remove Liquidity
 
 ```python
-from src.vault import Vault
-from src.remove_liquidity import RemoveLiquidityInput, RemoveLiquidityKind
+from src.common.types import RemoveLiquidityInput, RemoveLiquidityKind
+from src.pools.weighted.weighted_data import WeightedState
+from src.vault.vault import Vault
 
-pool = {
-    "poolType": "WEIGHTED",
-    "chainId": "11155111",
-    "blockNumber": "5955145",
-    "poolAddress": "0x03722034317d8fb16845213bd3ce15439f9ce136",
-    "tokens": [
+pool = WeightedState(
+    pool_address="0x03722034317d8fb16845213bd3ce15439f9ce136",
+    tokens=[
         "0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9",
         "0xb19382073c7A0aDdbb56Ac6AF1808Fa49e377B75",
     ],
-    "scalingFactors": [1000000000000000000, 1000000000000000000],
-    "weights": [500000000000000000, 500000000000000000],
-    "swapFee": 100000000000000000,
-    "balancesLiveScaled18": [5000000000000000, 5000000000000000000],
-    "tokenRates": [1000000000000000000, 1000000000000000000],
-    "totalSupply": 158113883008415798,
-    "aggregateSwapFee": 0,
-}
+    scaling_factors=[1, 1],
+    weights=[500000000000000000, 500000000000000000],
+    swap_fee=100000000000000000,
+    balances_live_scaled18=[5000000000000000, 5000000000000000000],
+    token_rates=[1000000000000000000, 1000000000000000000],
+    total_supply=158113883008415798,
+    aggregate_swap_fee=0,
+    supports_unbalanced_liquidity=True,
+    hook_type=None,
+)
 
 remove_liquidity_input = RemoveLiquidityInput(
     pool="0x03722034317d8fb16845213bd3ce15439f9ce136",
@@ -156,8 +156,8 @@ remove_liquidity_input = RemoveLiquidityInput(
 vault = Vault()
 
 calculated_result = vault.remove_liquidity(
-    remove_liquidity_input,
-    pool,
+    remove_liquidity_input=remove_liquidity_input,
+    pool_state=pool,
 )
 ```
 
